@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meus Canivetes</title>
+    <style>
+        h1 {
+            border-bottom: inset;
+        }
+
+        table {
+            text-align: left;
+        }
+
+        tr:hover {
+            background-color: #ccc;
+        }
+
+        td {
+            border-bottom: 2px solid #000;
+        }
+
+        .clicavel {
+            text-align: left;
+            color: #090;
+            padding-right: 15px;
+            cursor: pointer;
+        }
+
+        .exclui {
+            color: #900;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="tudo">
+        <h1>Meus Canivetes</h1>
+        <form id="formInfos">
+            <p>
+                Marca.................................: <input type="text" id="marca" required autofocus>
+            </p>
+            <p>
+                Modelo...............................: <input type="text" id="modelo">
+            </p>
+            <p>
+                Tamanho da lâmina (cm)...: <input type="number" id="tamLamina" step="0.5">
+            </p>
+            <p>
+                Tamanho do cabo (cm)......: <input type="number" id="tamCabo" step="0.5">
+            </p>
+            <p>
+                Espessura da lâmina (mm): <input type="number" id="espLamina"  step="0.01">
+            </p>
+            <p>
+                Material da lâmina............: <input type="text" id="matLamina">
+            </p>
+            <p>
+                Material do cabo...............: <input type="text" id="matCabo">
+            </p>
+            <p>
+                Preço (R$).........................: <input type="number" id="preco" min="0" step="0.01">
+            </p>
+            <p>
+                Data da compra.................: <input type="date" id="data">
+            </p>
+            <input type="submit" value="Cadastrar">
+            <input type="button" id="btSalvar" value="Salvar">
+            <input type="button" id="btImprimir" value="Imprimir">
+            <input type="file" id="btCarregar">
+        </form>
+        <form id="formPesquisa">
+            <p>
+                Pesquisa: <input type="text" id="pesquisa">
+            </p>
+            <p>
+                <input type="radio" name="item" checked> Marca
+                <input type="radio" name="item"> Modelo
+                <input type="radio" name="item"> Tamamho da lâmina
+                <input type="radio" name="item"> Tamanho do cabo
+                <input type="radio" name="item"> Espessura da lâmina
+                <input type="radio" name="item"> Material da lâmina
+                <input type="radio" name="item"> Material do cabo
+                <input type="radio" name="item"> Preço (máximo)
+                <input type="radio" name="item"> Data da compra
+            </p>
+            <input type="submit" value="Pesquisar">
+            <input type="button" id="btRetornar" value="Exibir Todos os Canivetes">
+        </form>
+        <h3 id="infoGeral">Quantidade de canivetes: 0 | Total (R$): 0</h3>
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Marca</th>
+                <th></th>
+                <th>Modelo</th>
+                <th></th>
+                <th>Tamanho da lâmina (cm)</th>
+                <th></th>
+                <th>Tamanho do cabo (cm)</th>
+                <th></th>
+                <th>Espessura da lâmina (mm)</th>
+                <th></th>
+                <th>Material da lâmina</th>
+                <th></th>
+                <th>Material do cabo</th>
+                <th></th>
+                <th>Preço (R$)</th>
+                <th></th>
+                <th>Data da compra</th>
+                <th></th>
+                <th></th>
+            </tr>
+        </table>
+    </div>
+    <script>
+        const formInfos = document.querySelector("#formInfos");
+        const formPesquisa = document.querySelector("#formPesquisa");
+        const infoGeral = document.querySelector("#infoGeral");
+        const table = document.querySelector("table");
+
+        let canivetes = [];
+
+        formInfos.addEventListener("submit", cadastrarCanivete);
+        formInfos.btSalvar.addEventListener("click", salvarCanivetes);
+        formInfos.btImprimir.addEventListener("click", imprimirTabelaDeCanivetes);
+        formInfos.btCarregar.addEventListener("change", carregarCanivetes);
+        formPesquisa.addEventListener("submit", pesquisarCanivetes);
+        formPesquisa.btRetornar.addEventListener("click", exibirTodosOsCanivetes);
+        table.addEventListener("click", aplicarAcoes);
+
+        // Funções principais do programa em ordem de referência
+        function cadastrarCanivete(e) {
+            e.preventDefault();
+
+            const canivete = {
+                id: Date.now().toString(36).toUpperCase(),
+                marca: formInfos.marca.value,
+                modelo: formInfos.modelo.value,
+                tamLamina: Number(formInfos.tamLamina.value),
+                tamCabo: Number(formInfos.tamCabo.value),
+                espLamina: Number(formInfos.espLamina.value),
+                matLamina: formInfos.matLamina.value,
+                matCabo: formInfos.matCabo.value,
+                preco: Number(formInfos.preco.value),
+                data: Date(formInfos.data.value)
+            }
+
+            canivetes.push(canivete);
+            inserirCaniveteNaTabela(canivete);
+            processarInfosGerais(canivetes);
+
+            formInfos.marca.value = "";
+            formInfos.modelo.value = "";
+            formInfos.tamLamina.value = "";
+            formInfos.tamCabo.value = "";
+            formInfos.espLamina.value = "";
+            formInfos.matLamina.value = "";
+            formInfos.matCabo.value = "";
+            formInfos.preco.value = "";
+            formInfos.data.value = "";
+            
+            formInfos.marca.focus();
+        }
+
+        function salvarCanivetes() {
+            ordenarPorMarca(canivetes);
+
+            const arquivo = new Blob([JSON.stringify(canivetes)], { type: "text/plain" });
+
+            const link = document.createElement("a");
+            link.setAttribute("href", URL.createObjectURL(arquivo));
+            link.setAttribute("download", "canivetes.json");
+            link.click();
+        }
+
+        function imprimirTabelaDeCanivetes() {
+            const janela = window.open();
+            const h3 = janela.document.createElement("h3");
+            const tb = janela.document.createElement("table");
+            h3.innerHTML = infoGeral.innerHTML;
+            tb.innerHTML = table.innerHTML;
+            janela.document.body.appendChild(h3);
+            janela.document.body.appendChild(tb);
+
+            const botoes = janela.document.querySelectorAll(".clicavel");
+            const celulas = tb.querySelectorAll("td");
+
+            for (const b of botoes) {
+                b.innerHTML = "&nbsp;&nbsp;&nbsp;&nbsp;";
+
+                if (b.classList[0] == "editPreco" || b.classList[0] == "exclui") {
+                    b.style.display = "none";
+                }
+            }
+
+            for (const c of celulas) {
+                c.style.borderBottom = "2px solid #000";
+            }
+
+            janela.print();
+        }
+
+        function carregarCanivetes(e) {
+            const file = e.target.files[0];
+
+            const reader = new FileReader();
+            reader.readAsText(file);
+
+            reader.onload = function () {
+                const conteudo = reader.result;
+                canivetes = JSON.parse(conteudo);
+
+                inserirCanivetesDaLista(canivetes);
+            }
+        }
+
+        function pesquisarCanivetes(e) {
+            e.preventDefault();
+
+            const pesquisa = formPesquisa.pesquisa.value.toLowerCase();
+            const itens = document.querySelectorAll("input[type='radio']");
+            let total = 0;
+            const canivetesEncontrados = [];
+
+            if (itens[0].checked) { // marca selecionado       
+                for (const c of canivetes) {
+                    const marca = c.marca.toLowerCase();                    
+                    if (pesquisa != "" && marca.includes(pesquisa)) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            } else if (itens[1].checked) { // modelo selecionado
+                for (const c of canivetes) {
+                    const modelo = c.modelo.toLowerCase();
+                    if (pesquisa != "") {
+                        if (modelo.includes(pesquisa)) {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    } else {
+                        if (modelo == "") {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    }
+                }
+            } else if (itens[2].checked) { // tamanho da lâmina selecionado
+                if (isNaN(pesquisa)) {
+                    alert("A pesquisa deveria ser um número.");
+                    return;
+                }
+
+                for (const c of canivetes) {
+                    if (c.tamLamina == pesquisa) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            } else if (itens[3].checked) { // tamanho do cabo selecionado
+                if (isNaN(pesquisa)) {
+                    alert("A pesquisa deveria ser um número.");
+                    return;
+                }
+
+                for (const c of canivetes) {
+                    if (c.tamCabo == pesquisa) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            } else if (itens[4].checked) { // espessura da lâmina selecionado
+                if (isNaN(pesquisa)) {
+                    alert("A pesquisa deveria ser um número.");
+                    return;
+                }
+
+                for (const c of canivetes) {
+                    if (c.espLamina == pesquisa) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            } else if (itens[5].checked) { // material da lâmina selecionado
+                for (const c of canivetes) {
+                    const material = c.matLamina.toLowerCase();
+                    if (pesquisa != "") {
+                        if (material.includes(pesquisa)) {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    } else {
+                        if (material == "") {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    }
+                }
+            } else if (itens[6].checked) { // material do cabo selecionado
+                for (const c of canivetes) {
+                    const material = c.matCabo.toLowerCase();
+                    if (pesquisa != "") {
+                        if (material.includes(pesquisa)) {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    } else {
+                        if (material == "") {
+                            total += c.preco;
+                            canivetesEncontrados.push(c);
+                        }
+                    }
+                }
+            } else if (itens[5].checked) { // preço máximo selecionado
+                if (isNaN(pesquisa)) {
+                    alert("A pesquisa deveria ser um número.");
+                    return;
+                }
+                
+                const preco = Number(pesquisa);
+                
+                if (preco < 0) {
+                    alert("Preço inválido. Deve ser maior ou igual a 0.");
+                    return;
+                }
+
+                for (const c of canivetes) {
+                    if (c.preco <= preco) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            } else { // data máxima selecionado
+                const data = Date(pesquisa);                
+
+                for (const c of canivetes) {
+                    if (c.data <= data) {
+                        total += c.preco;
+                        canivetesEncontrados.push(c);
+                    }
+                }
+            }
+
+            if (canivetesEncontrados.length == 0) {
+                alert("Nenhum canivete encontrado.");
+            }
+
+            inserirCanivetesDaLista(canivetesEncontrados);
+        }
+
+        function exibirTodosOsCanivetes() {
+            inserirCanivetesDaLista(canivetes);
+        }
+
+        function aplicarAcoes(e) {
+            const canivete = e.target.parentElement.parentElement; //linha da tabela
+            const acao = e.target.classList[0];
+
+            switch (acao) {
+                case "editMarca":
+                    editarItem("marca", canivete, 1);
+                    break;
+                case "editModelo":
+                    editarItem("modelo", canivete, 3);
+                    break;
+                case "editTamLamina":
+                    editarItem("tamLamina", canivete, 5);
+                    break;
+                case "editTamCabo":
+                    editarItem("tamCabo", canivete, 7);
+                    break;
+                case "editEspLamina":
+                    editarItem("espLamina", canivete, 9);
+                    break;
+                case "editMatLamina":
+                    editarItem("matLamina", canivete, 11);
+                    break;
+                case "editMatCabo":
+                    editarItem("matCabo", canivete, 13);
+                    break;
+                case "editPreco":
+                    editarItem("preco", canivete, 15);
+                    processarInfosGerais(canivetes);
+                    break;
+                case "editData":
+                    editarItem("data", canivete, 17);
+                    break;
+                case "exclui":
+                    excluirCanivete(canivete);
+                    processarInfosGerais(canivetes);
+                    break;
+            }
+        }
+
+        // Funções úteis
+        function inserirCanivetesDaLista(listaDeCanivetes) {
+            limparTabela();
+
+            for (const c of listaDeCanivetes) {
+                inserirCaniveteNaTabela(c);
+            }
+
+            processarInfosGerais(listaDeCanivetes);
+        }
+
+        function inserirCaniveteNaTabela(canivete) {
+            const linha = table.insertRow(-1);
+
+            const col1 = linha.insertCell(0);
+            const col2 = linha.insertCell(1);
+            const col3 = linha.insertCell(2);
+            const col4 = linha.insertCell(3);
+            const col5 = linha.insertCell(4);
+            const col6 = linha.insertCell(5);
+            const col7 = linha.insertCell(6);
+            const col8 = linha.insertCell(7);
+            const col9 = linha.insertCell(8);
+            const col10 = linha.insertCell(9);
+            const col11 = linha.insertCell(10);
+            const col12 = linha.insertCell(11);
+            const col13 = linha.insertCell(12);
+            const col14 = linha.insertCell(13);
+            const col15 = linha.insertCell(14);
+            const col16 = linha.insertCell(15);
+            const col17 = linha.insertCell(16);
+            const col18 = linha.insertCell(17);
+            const col19 = linha.insertCell(18);
+            const col20 = linha.insertCell(19);
+
+            col1.innerHTML = `<span style="font-family:monospace; color:#999;">${canivete.id}&nbsp;&nbsp;&nbsp;&nbsp;</span>`;
+            col2.innerHTML = canivete.marca;
+            col3.innerHTML = `<spam class='editMarca clicavel' title='Editar Título'>&#9998;</spam>`;
+            col4.innerHTML = canivete.modelo;
+            col5.innerHTML = `<spam class='editModelo clicavel' title='Editar Autor'>&#9998;</spam>`;
+            col6.innerHTML = canivete.tamLamina;
+            col7.innerHTML = `<spam class='editTamLamina clicavel' title='Editar Editora'>&#9998;</spam>`;
+            col8.innerHTML = canivete.tamCabo;
+            col9.innerHTML = `<spam class='editTamCabo clicavel' title='Editar Edição'>&#9998;</spam>`;
+            col10.innerHTML = canivete.espLamina;
+            col11.innerHTML = `<spam class='editEspLamina clicavel' title='Editar Ano'>&#9998;</spam>`;
+            col12.innerHTML = canivete.matLamina;
+            col13.innerHTML = `<spam class='editMatLamina clicavel' title='Editar Páginas'>&#9998;</spam>`;
+            col14.innerHTML = canivete.matCabo;
+            col15.innerHTML = `<spam class='editMatCabo clicavel' title='Editar Páginas'>&#9998;</spam>`;
+            col16.innerHTML = canivete.preco;
+            col17.innerHTML = `<spam class='editPreco clicavel' title='Editar Preço'>&#9998;</spam>`;
+            col18.innerHTML = canivete.data;
+            col19.innerHTML = `<spam class='editData clicavel' title='Editar Preço'>&#9998;</spam>`;
+            col20.innerHTML = `<spam class='exclui clicavel' title='Excluir'>&#10008</spam>`;            
+        }
+
+        function processarInfosGerais(listaDeCanivetes) {
+            let total = 0;
+
+            for (const c of listaDeCanivetes) {
+                total += c.preco;
+            }
+
+            infoGeral.innerText = `Quantidade de canivetes: ${listaDeCanivetes.length} | Total (R$): ${total}`;
+        }
+
+        function ordenarPorMarca(canivetes) {
+            canivetes.sort((a, b) => {
+                const marcaA = a.marca.toUpperCase();
+                const marcaB = b.marca.toUpperCase();
+
+                if (marcaA < marcaB) {
+                    return -1;
+                } else if (marcaA > marcaB) {
+                    return 1;
+                } else {
+                    return 0;
+                }
+            });
+        }
+
+        function limparTabela() {
+            table.innerHTML = "<tr>" +
+                "<th>ID</th>" +
+                "<th>Marca</th>" +
+                "<th></th>" +
+                "<th>Modelo</th>" +
+                "<th></th>" +
+                "<th>Tamanho da lâmina (cm)</th>" +
+                "<th></th>" +
+                "<th>Tamanho do cabo (cm)</th>" +
+                "<th></th>" +
+                "<th>Espessura da lâmina (mm)</th>" +
+                "<th></th>" +
+                "<th>Material da lâmina</th>" +
+                "<th></th>" +
+                "<th>Material do cabo</th>" +
+                "<th></th>" +
+                "<th>Preço (R$)</th>" +
+                "<th></th>" +
+                "<th>Data da compra</th>" +
+                "<th></th>" +
+                "<th></th>" +
+                "</tr>"
+        }
+
+        function editarItem(nomeDoItem, tr, indexDoItem) {
+            const id = tr.children[0].innerText.trim();
+            const marca = tr.children[1].innerText;
+            const modelo = tr.children[3].innerText;
+            const thItem = tr.parentElement.children[0].children[indexDoItem];
+            
+            if (confirm(`Deseja editar o item "${thItem.innerText}" do canivete "${marca} ${modelo}"?`)) {
+                const novoValor = prompt(`Digite o novo valor para o item "${thItem.innerText}" do canivete "${marca} ${modelo}":`);
+                tr.children[indexDoItem].innerText = novoValor;
+
+                for (let i = 0; i < canivetes.length; i++) {
+                    if (canivetes[i].id == id) {
+                        if (nomeDoItem == "tamLamina" ||
+                            nomeDoItem == "tamCabo" ||
+                            nomeDoItem == "espLamina" ||
+                            nomeDoItem == "preco"
+                        ) {
+                            canivetes[i][nomeDoItem] = Number(novoValor);
+                            break;
+                        } else if (nomeDoItem == "data") {
+                            canivetes[i][nomeDoItem] = Date(novoValor);
+                            break;
+                        } else {
+                            canivetes[i][nomeDoItem] = novoValor;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        function excluirCanivete(tr) {
+            const id = tr.children[0].innerText.trim();
+            const marca = tr.children[1].innerText;
+            const modelo = tr.children[3].innerText;
+
+            if (confirm(`Deseja excluir o canivete "${marca} ${modelo}"?`)) {
+                tr.remove();
+
+                for (let i = 0; i < canivetes.length; i++) {
+                    if (canivetes[i].id == id) {
+                        canivetes.splice(i, 1);                        
+                        break;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
